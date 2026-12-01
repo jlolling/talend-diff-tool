@@ -1,5 +1,7 @@
 # talend-diff
 
+[![CI](https://github.com/jlolling/talend-diff-tool/actions/workflows/ci.yml/badge.svg)](https://github.com/jlolling/talend-diff-tool/actions/workflows/ci.yml)
+
 Macht Unterschiede zwischen zwei Versionen eines Talend-Jobs lesbar sichtbar.
 Statt eines zeilenweisen XML-Diffs vergleicht das Tool **semantisch**: Komponenten,
 Parameter, Schemas, tMap-Mappings, Context-Variablen, Verbindungen und Job-Einstellungen.
@@ -83,6 +85,10 @@ talend-diff <commit-alt> <commit-neu> process/Job_0.1.item
 cargo test                       # Unit- und Integrationstests
 python3 tests/data/generate.py   # erzeugt die Testjobs in tests/data/old und tests/data/new neu
 ```
+
+GitHub Actions baut und testet jeden Push auf `main` und jeden Pull Request unter Linux,
+macOS und Windows (Formatierung, Clippy, Tests, Release-Build). Die fertigen Programme
+liegen als Artefakte am jeweiligen Lauf.
 
 Die Integrationstests (`tests/compare.rs`) vergleichen synthetische Jobs aus `tests/data`.
 Alle Inhalte sind erfunden; der Aufbau folgt echten Talend-8-Dateien. `generate.py`

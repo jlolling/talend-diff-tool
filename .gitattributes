@@ -1,0 +1,3 @@
+# Testjobs byte-genau auschecken (keine Zeilenende-Umwandlung unter Windows),
+# damit alle Systeme dieselben Eingaben vergleichen.
+tests/data/** -text
