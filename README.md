@@ -90,6 +90,22 @@ GitHub Actions baut und testet jeden Push auf `main` und jeden Pull Request unte
 macOS und Windows (Formatierung, Clippy, Tests, Release-Build). Die fertigen Programme
 liegen als Artefakte am jeweiligen Lauf.
 
+### Release erstellen
+
+1. Version in `Cargo.toml` erhöhen, `cargo build` ausführen (aktualisiert `Cargo.lock`), committen und pushen.
+2. Annotierten Tag mit den Release-Notizen anlegen und pushen:
+
+   ```sh
+   git tag -a v0.2.0 -m "Release-Notizen in Markdown …"
+   git push origin v0.2.0
+   ```
+
+Der Workflow `release.yml` prüft, dass Tag und Version in `Cargo.toml` zusammenpassen,
+baut und testet auf allen drei Systemen und veröffentlicht ein GitHub-Release mit den
+Archiven und `SHA256SUMS.txt`. Die Tag-Nachricht wird zu den Release-Notizen; ein Tag
+ohne Nachricht bekommt automatisch erzeugte Notizen. Tags mit Bindestrich
+(z. B. `v0.2.0-rc1`) erscheinen als Vorabversion.
+
 Die Integrationstests (`tests/compare.rs`) vergleichen synthetische Jobs aus `tests/data`.
 Alle Inhalte sind erfunden; der Aufbau folgt echten Talend-8-Dateien. `generate.py`
 beschreibt jede Änderung zwischen altem und neuem Stand, die Tests prüfen sie einzeln.

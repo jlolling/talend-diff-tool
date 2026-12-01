@@ -1,0 +1,154 @@
+name: Release
+
+# Ein Tag `v*` (z. B. `v0.2.0`) baut das Programm für Linux, macOS und Windows und
+# veröffentlicht ein GitHub-Release mit den Archiven und Prüfsummen.
+# Tags mit Bindestrich (z. B. `v0.2.0-rc1`) werden als Vorabversion veröffentlicht.
+# Die Nachricht eines annotierten Tags wird zu den Release-Notizen; ohne Nachricht
+# erzeugt GitHub die Notizen aus den Commits.
+#
+# Manuell gestartet (workflow_dispatch) läuft nur Prüfung, Build und Verpacken,
+# ohne etwas zu veröffentlichen.
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+env:
+  CARGO_TERM_COLOR: always
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Version prüfen
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: version
+        name: Version aus Cargo.toml mit Tag vergleichen
+        shell: bash
+        run: |
+          version=$(grep -m1 '^version = ' Cargo.toml | sed -E 's/version = "(.*)"/\1/')
+          echo "version=v$version" >> "$GITHUB_OUTPUT"
+          if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
+            tag="$GITHUB_REF_NAME"
+            base="${tag%%-*}"
+            if [[ "$base" != "v$version" ]]; then
+              echo "::error::Tag $tag passt nicht zur Version $version in Cargo.toml"
+              exit 1
+            fi
+          fi
+
+  build:
+    name: ${{ matrix.name }}
+    needs: check
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - name: Linux
+            os: ubuntu-latest
+            target: linux-x86_64
+          - name: macOS
+            os: macos-latest
+            target: macos-arm64
+          - name: Windows
+            os: windows-latest
+            target: windows-x86_64
+    env:
+      PKG: talend-diff-${{ github.ref_type == 'tag' && github.ref_name || needs.check.outputs.version }}-${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Rust installieren
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache
+        uses: Swatinem/rust-cache@v2
+
+      - name: Linux-Abhängigkeiten für Slint
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libfontconfig1-dev libxkbcommon-dev
+
+      - name: Tests
+        run: cargo test --locked
+
+      - name: Release-Build
+        run: cargo build --locked --release
+
+      - name: Verpacken (Linux, macOS)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          mkdir -p "dist/$PKG"
+          cp target/release/talend-diff README.md LICENSE "dist/$PKG/"
+          chmod 755 "dist/$PKG/talend-diff"
+          if [[ "$RUNNER_OS" == "Linux" ]]; then
+            tar -C dist --owner=0 --group=0 -czf "dist/$PKG.tar.gz" "$PKG"
+          else
+            tar -C dist --uid 0 --gid 0 -czf "dist/$PKG.tar.gz" "$PKG"
+          fi
+
+      - name: Verpacken (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path "dist/$env:PKG" | Out-Null
+          Copy-Item target/release/talend-diff.exe, README.md, LICENSE -Destination "dist/$env:PKG/"
+          Compress-Archive -Path "dist/$env:PKG" -DestinationPath "dist/$env:PKG.zip"
+
+      - name: Archiv hochladen
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.PKG }}
+          path: |
+            dist/*.tar.gz
+            dist/*.zip
+          if-no-files-found: error
+
+  release:
+    name: Release veröffentlichen
+    needs: build
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Archive holen
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Prüfsummen
+        working-directory: dist
+        run: sha256sum *.tar.gz *.zip > SHA256SUMS.txt && cat SHA256SUMS.txt
+
+      - name: Release anlegen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          tag="$GITHUB_REF_NAME"
+          args=(--title "talend-diff ${tag#v}" --verify-tag)
+          [[ "$tag" == *-* ]] && args+=(--prerelease)
+          # Annotierter Tag: dessen Nachricht als Notizen, sonst automatisch erzeugen.
+          git fetch --force origin "refs/tags/$tag:refs/tags/$tag"
+          if [[ "$(git cat-file -t "$tag")" == "tag" ]]; then
+            git tag -l --format='%(contents)' "$tag" > notes.md
+            args+=(--notes-file notes.md)
+          else
+            args+=(--generate-notes)
+          fi
+          gh release create "$tag" "${args[@]}" dist/*.tar.gz dist/*.zip dist/SHA256SUMS.txt
