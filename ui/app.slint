@@ -1,0 +1,495 @@
+// Oberfläche des Talend-Job-Diff. Die Logik liegt in Rust (src/gui.rs);
+// diese Datei stellt nur dar und leitet Klicks weiter.
+
+import { Button, CheckBox, ListView, Palette } from "std-widgets.slint";
+
+// Status-Codes, identisch mit src/gui.rs
+// 0 unverändert, 1 hinzugefügt, 2 entfernt, 3 geändert, 4 verschoben, 5 nicht verfügbar
+
+export struct TreeRow {
+    id: int,
+    depth: int,
+    label: string,
+    status: int,
+    expandable: bool,
+    expanded: bool,
+}
+
+export struct TableRow {
+    pos: string,
+    name: string,
+    old: string,
+    new: string,
+    status: int,
+    noise: bool,
+    has-diff: bool,
+}
+
+export struct DiffLineRow {
+    old-no: string,
+    old: string,
+    new-no: string,
+    new: string,
+    kind: int, // 0 gleich, 1 entfernt, 2 hinzugefügt, 3 geändert
+}
+
+export struct ShotRow {
+    key: string,
+    old: image,
+    new: image,
+    has-old: bool,
+    has-new: bool,
+}
+
+export global AppState {
+    in property <string> title;
+    in property <[TreeRow]> tree;
+    in property <int> selected: -1;
+    in property <string> detail-title;
+    in property <int> detail-status;
+    in property <[string]> info;
+    in property <[TableRow]> rows;
+    in property <bool> show-pos;
+    in property <string> empty-hint;
+    // 0 Tabelle, 1 Screenshots, 2 Text-Diff
+    in property <int> view;
+    in property <[ShotRow]> shots;
+    in property <[DiffLineRow]> diff-lines;
+    in property <string> diff-title;
+    in property <string> mono-font;
+    in-out property <bool> show-noise: false;
+    in-out property <bool> show-unchanged: false;
+
+    callback select(int);
+    callback toggle(int);
+    // Tastendruck im Baum („up“, „down“, „left“, „right“, „home“, „end“, „pageup“, „pagedown“, „toggle“).
+    // Gibt zurück, ob die Taste verarbeitet wurde.
+    callback tree-key(string, int) -> bool;
+    callback open-diff(int);
+    callback close-diff();
+    callback options-changed();
+}
+
+global Colors {
+    // Hintergründe als halbtransparente Töne, damit sie in hellem und dunklem Modus lesbar bleiben.
+    public pure function row-tint(status: int) -> brush {
+        if status == 1 { return #2ea04330; }
+        if status == 2 { return #da363330; }
+        if status == 3 { return #d2992233; }
+        if status == 4 { return #388bfd30; }
+        if status == 5 { return #80808030; }
+        return transparent;
+    }
+
+    public pure function marker-color(status: int) -> brush {
+        if status == 1 { return #2ea043; }
+        if status == 2 { return #da3633; }
+        if status == 3 { return #d29922; }
+        if status == 4 { return #388bfd; }
+        return #808080;
+    }
+
+    public pure function marker(status: int) -> string {
+        if status == 1 { return "+"; }
+        if status == 2 { return "−"; }
+        if status == 3 { return "●"; }
+        if status == 4 { return "↕"; }
+        if status == 5 { return "?"; }
+        return "";
+    }
+
+    public pure function status-text(status: int) -> string {
+        if status == 1 { return "hinzugefügt"; }
+        if status == 2 { return "entfernt"; }
+        if status == 3 { return "geändert"; }
+        if status == 4 { return "verschoben"; }
+        if status == 5 { return "nicht verfügbar"; }
+        return "unverändert";
+    }
+}
+
+component TreeItem inherits Rectangle {
+    in property <TreeRow> entry;
+    in property <bool> selected;
+    // Hat der Baum den Tastaturfokus? Dann wird die Auswahl kräftig hervorgehoben.
+    in property <bool> tree-focused;
+    callback activated();
+    height: 26px;
+    background: selected ? (tree-focused ? Palette.selection-background : Palette.selection-background.with-alpha(0.45)) : area.has-hover ? Palette.alternate-background : transparent;
+
+    area := TouchArea {
+        clicked => {
+            root.activated();
+            AppState.select(entry.id);
+        }
+        double-clicked => { if entry.expandable { AppState.toggle(entry.id); } }
+    }
+
+    HorizontalLayout {
+        padding-left: 6px + entry.depth * 16px;
+        padding-right: 6px;
+        spacing: 4px;
+
+        Rectangle {
+            width: 16px;
+            Text {
+                text: entry.expandable ? (entry.expanded ? "▾" : "▸") : "";
+                font-size: 14px;
+                color: selected ? Palette.selection-foreground : Palette.foreground;
+                vertical-alignment: center;
+                horizontal-alignment: center;
+            }
+            TouchArea {
+                enabled: entry.expandable;
+                clicked => {
+                    root.activated();
+                    AppState.toggle(entry.id);
+                }
+            }
+        }
+
+        Text {
+            width: 14px;
+            text: Colors.marker(entry.status);
+            color: Colors.marker-color(entry.status);
+            font-weight: 700;
+            vertical-alignment: center;
+            horizontal-alignment: center;
+        }
+
+        Text {
+            text: entry.label;
+            color: selected ? Palette.selection-foreground : Palette.foreground;
+            vertical-alignment: center;
+            overflow: elide;
+            horizontal-stretch: 1;
+        }
+    }
+}
+
+component Cell inherits Text {
+    wrap: word-wrap;
+    vertical-alignment: top;
+    color: Palette.foreground;
+}
+
+component HeaderCell inherits Text {
+    font-weight: 700;
+    color: Palette.foreground;
+    vertical-alignment: center;
+}
+
+component DetailTable inherits VerticalLayout {
+    in property <[TableRow]> rows;
+    in property <bool> show-pos;
+    in property <string> mono-font;
+
+    Rectangle {
+        background: Palette.alternate-background;
+        HorizontalLayout {
+            padding: 6px;
+            spacing: 8px;
+            if show-pos: HeaderCell { width: 64px; text: "Position"; }
+            HeaderCell { width: 220px; text: "Name"; }
+            HeaderCell { horizontal-stretch: 1; min-width: 0px; preferred-width: 0px; text: "Alt"; }
+            HeaderCell { horizontal-stretch: 1; min-width: 0px; preferred-width: 0px; text: "Neu"; }
+            Rectangle { width: 64px; }
+        }
+    }
+
+    ListView {
+        vertical-stretch: 1;
+        for row[i] in rows: Rectangle {
+            background: Colors.row-tint(row.status);
+            VerticalLayout {
+                HorizontalLayout {
+                    padding: 6px;
+                    spacing: 8px;
+                    if show-pos: Cell {
+                        width: 64px;
+                        text: row.pos;
+                        color: row.status == 4 ? Colors.marker-color(4) : Palette.foreground;
+                        font-weight: row.status == 4 ? 700 : 400;
+                    }
+                    Cell {
+                        width: 220px;
+                        text: Colors.marker(row.status) + (Colors.marker(row.status) == "" ? "" : " ") + row.name;
+                        font-weight: 600;
+                    }
+                    Cell {
+                        horizontal-stretch: 1; min-width: 0px; preferred-width: 0px;
+                        text: row.old;
+                        font-family: row.has-diff ? mono-font : "";
+                    }
+                    Cell {
+                        horizontal-stretch: 1; min-width: 0px; preferred-width: 0px;
+                        text: row.new;
+                        font-family: row.has-diff ? mono-font : "";
+                    }
+                    Rectangle {
+                        width: 64px;
+                        if row.has-diff: Button {
+                            y: 0;
+                            width: parent.width;
+                            text: "Diff";
+                            clicked => { AppState.open-diff(i); }
+                        }
+                    }
+                }
+                Rectangle {
+                    height: 1px;
+                    background: Palette.border;
+                    opacity: 0.4;
+                }
+            }
+        }
+    }
+}
+
+component TextDiffView inherits VerticalLayout {
+    in property <[DiffLineRow]> lines;
+    in property <string> title;
+    in property <string> mono-font;
+    spacing: 6px;
+
+    HorizontalLayout {
+        spacing: 8px;
+        Button {
+            horizontal-stretch: 0;
+            text: "← Zurück zur Tabelle";
+            clicked => { AppState.close-diff(); }
+        }
+        Text {
+            horizontal-stretch: 1;
+            text: title;
+            font-weight: 700;
+            vertical-alignment: center;
+            color: Palette.foreground;
+        }
+    }
+
+    ListView {
+        vertical-stretch: 1;
+        for line in lines: Rectangle {
+            background: line.kind == 1 ? Colors.row-tint(2) : line.kind == 2 ? Colors.row-tint(1) : line.kind == 3 ? Colors.row-tint(3) : transparent;
+            HorizontalLayout {
+                padding-left: 4px;
+                padding-right: 4px;
+                spacing: 6px;
+                Text { width: 40px; text: line.old-no; horizontal-alignment: right; color: #808080; font-family: mono-font; }
+                Text { horizontal-stretch: 1; min-width: 0px; preferred-width: 0px; text: line.old; font-family: mono-font; color: Palette.foreground; wrap: word-wrap; }
+                Rectangle { width: 1px; background: Palette.border; }
+                Text { width: 40px; text: line.new-no; horizontal-alignment: right; color: #808080; font-family: mono-font; }
+                Text { horizontal-stretch: 1; min-width: 0px; preferred-width: 0px; text: line.new; font-family: mono-font; color: Palette.foreground; wrap: word-wrap; }
+            }
+        }
+    }
+}
+
+component ScreenshotPane inherits VerticalLayout {
+    in property <string> caption;
+    in property <image> source;
+    in property <bool> available;
+    horizontal-stretch: 1;
+    min-width: 0px;
+    preferred-width: 0px;
+    spacing: 4px;
+
+    Text { text: caption; font-weight: 700; color: Palette.foreground; }
+    Rectangle {
+        vertical-stretch: 1;
+        border-width: 1px;
+        border-color: Palette.border;
+        background: Palette.alternate-background;
+        if available: Image {
+            width: parent.width - 8px;
+            height: parent.height - 8px;
+            source: source;
+            image-fit: contain;
+        }
+        if !available: Text {
+            text: "nicht verfügbar";
+            color: #808080;
+        }
+    }
+}
+
+export component AppWindow inherits Window {
+    title: AppState.title == "" ? "Talend Job Diff" : "Talend Job Diff – " + AppState.title;
+    preferred-width: 1280px;
+    preferred-height: 820px;
+    min-width: 700px;
+    min-height: 400px;
+
+    property <length> left-width: 360px;
+    // Beim Start hat der Baum den Tastaturfokus.
+    forward-focus: tree-focus;
+
+    VerticalLayout {
+        // Werkzeugleiste
+        Rectangle {
+            background: Palette.alternate-background;
+            HorizontalLayout {
+                padding: 8px;
+                spacing: 16px;
+                Text {
+                    text: AppState.title;
+                    font-size: 15px;
+                    font-weight: 700;
+                    vertical-alignment: center;
+                    color: Palette.foreground;
+                    overflow: elide;
+                    horizontal-stretch: 1;
+                }
+                CheckBox {
+                    horizontal-stretch: 0;
+                    text: "Unveränderte anzeigen";
+                    checked <=> AppState.show-unchanged;
+                    toggled => { AppState.options-changed(); }
+                }
+                CheckBox {
+                    horizontal-stretch: 0;
+                    text: "Rauschen einblenden";
+                    checked <=> AppState.show-noise;
+                    toggled => { AppState.options-changed(); }
+                }
+            }
+        }
+        Rectangle { height: 1px; background: Palette.border; }
+
+        HorizontalLayout {
+            vertical-stretch: 1;
+
+            // Baum, per Tastatur bedienbar
+            tree-focus := FocusScope {
+                width: root.left-width;
+                key-pressed(event) => {
+                    if event.text == Key.Escape && AppState.view == 2 {
+                        AppState.close-diff();
+                        return accept;
+                    }
+                    let key = event.text == Key.UpArrow ? "up"
+                        : event.text == Key.DownArrow ? "down"
+                        : event.text == Key.LeftArrow ? "left"
+                        : event.text == Key.RightArrow ? "right"
+                        : event.text == Key.Home ? "home"
+                        : event.text == Key.End ? "end"
+                        : event.text == Key.PageUp ? "pageup"
+                        : event.text == Key.PageDown ? "pagedown"
+                        : event.text == Key.Return || event.text == Key.Space ? "toggle"
+                        : "";
+                    if key == "" {
+                        return reject;
+                    }
+                    if AppState.tree-key(key, floor(tree-list.visible-height / 26px)) {
+                        tree-list.ensure-row-visible(AppState.selected, ScrollBehavior.instant);
+                        return accept;
+                    }
+                    return reject;
+                }
+
+                tree-list := ListView {
+                    for r in AppState.tree: TreeItem {
+                        entry: r;
+                        selected: r.id == AppState.selected;
+                        tree-focused: tree-focus.has-focus;
+                        activated => { tree-focus.focus(); }
+                    }
+                }
+            }
+
+            // Trenner zum Verschieben
+            Rectangle {
+                width: 5px;
+                background: splitter.has-hover || splitter.pressed ? Palette.selection-background : Palette.border;
+                splitter := TouchArea {
+                    mouse-cursor: col-resize;
+                    moved => {
+                        root.left-width = clamp(root.left-width + self.mouse-x - self.pressed-x, 180px, root.width - 300px);
+                    }
+                }
+            }
+
+            // Detailansicht
+            VerticalLayout {
+                horizontal-stretch: 1;
+                padding: 10px;
+                spacing: 8px;
+
+                HorizontalLayout {
+                    spacing: 8px;
+                    Text {
+                        text: AppState.detail-title;
+                        font-size: 15px;
+                        font-weight: 700;
+                        color: Palette.foreground;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+                    Rectangle {
+                        background: Colors.row-tint(AppState.detail-status);
+                        border-radius: 4px;
+                        HorizontalLayout {
+                            padding-left: 6px;
+                            padding-right: 6px;
+                            padding-top: 2px;
+                            padding-bottom: 2px;
+                            Text {
+                                text: Colors.status-text(AppState.detail-status);
+                                color: Palette.foreground;
+                                vertical-alignment: center;
+                            }
+                        }
+                    }
+                    Rectangle { horizontal-stretch: 1; }
+                }
+
+                for line in AppState.info: Text {
+                    text: line;
+                    color: Palette.foreground;
+                    opacity: 0.75;
+                    wrap: word-wrap;
+                }
+
+                if AppState.view == 0 && AppState.rows.length > 0: DetailTable {
+                    vertical-stretch: 1;
+                    rows: AppState.rows;
+                    show-pos: AppState.show-pos;
+                    mono-font: AppState.mono-font;
+                }
+                if AppState.view == 0 && AppState.rows.length == 0: Rectangle {
+                    vertical-stretch: 1;
+                    Text {
+                        x: 0;
+                        y: 4px;
+                        width: parent.width;
+                        text: AppState.empty-hint;
+                        color: #808080;
+                        wrap: word-wrap;
+                    }
+                }
+                if AppState.view == 1: VerticalLayout {
+                    vertical-stretch: 1;
+                    spacing: 12px;
+                    for shot in AppState.shots: VerticalLayout {
+                        vertical-stretch: 1;
+                        spacing: 4px;
+                        if AppState.shots.length > 1: Text { text: shot.key; color: Palette.foreground; opacity: 0.75; }
+                        HorizontalLayout {
+                            vertical-stretch: 1;
+                            spacing: 10px;
+                            ScreenshotPane { caption: "Alt"; source: shot.old; available: shot.has-old; }
+                            ScreenshotPane { caption: "Neu"; source: shot.new; available: shot.has-new; }
+                        }
+                    }
+                }
+                if AppState.view == 2: TextDiffView {
+                    vertical-stretch: 1;
+                    lines: AppState.diff-lines;
+                    title: AppState.diff-title;
+                    mono-font: AppState.mono-font;
+                }
+            }
+        }
+    }
+}

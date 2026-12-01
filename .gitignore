@@ -1,0 +1,5 @@
+/target
+# Echte Talend-Jobs zum lokalen Ausprobieren, nie einchecken
+/tests/fixtures/
+# Vim-Sicherungsdateien
+*.swp

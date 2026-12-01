@@ -1,0 +1,203 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?><talendfile:ProcessType xmlns:talendfile="platform:/resource/org.talend.model/model/TalendFile.xsd" xmlns:TalendMapper="http://www.talend.org/mapper" xmlns:xmi="http://www.omg.org/XMI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" defaultContext="Prod" jobType="Standard" xmi:version="2.0">
+  <context confirmationNeeded="false" hide="false" name="Default">
+    <contextParameter comment="" internalId="_ctx_host_d" name="db_host" prompt="db_host?" promptNeeded="false" repositoryContextId="built-in" type="id_String" value="localhost"/>
+    <contextParameter comment="" internalId="_ctx_pw_d" name="db_password" prompt="db_password?" promptNeeded="false" repositoryContextId="built-in" type="id_Password" value="enc:system.encryption.key.v1:ZGVmYXVsdA=="/>
+    <contextParameter comment="" internalId="_ctx_dir_d" name="input_dir" prompt="input_dir?" promptNeeded="false" repositoryContextId="built-in" type="id_Directory" value="/tmp/demo"/>
+  </context>
+  <context confirmationNeeded="false" hide="false" name="Prod">
+    <contextParameter comment="" internalId="_ctx_host_1" name="db_host" prompt="db_host?" promptNeeded="false" repositoryContextId="built-in" type="id_String" value="db.example.invalid"/>
+    <contextParameter comment="" internalId="_ctx_pw" name="db_password" prompt="db_password?" promptNeeded="false" repositoryContextId="built-in" type="id_Password" value="enc:system.encryption.key.v1:ZGVtby1hbHQ="/>
+    <contextParameter comment="" internalId="_ctx_dir" name="input_dir" prompt="input_dir?" promptNeeded="false" repositoryContextId="built-in" type="id_Directory" value="/data/demo/eingang"/>
+  </context>
+  <parameters>
+    <elementParameter field="CLOSED_LIST" name="LOG4J_RUN_LEVEL" show="false" value="Info"/>
+    <elementParameter field="TEXT" name="SCREEN_OFFSET_X" show="false" value="0"/>
+    <elementParameter field="TEXT" name="SCREEN_OFFSET_Y" show="false" value="0"/>
+    <elementParameter field="CHECK" name="MULTI_THREAD_EXECATION" value="false"/>
+    <elementParameter field="TEXT" name="PARALLELIZE_UNIT_SIZE" value="25000"/>
+    <elementParameter field="CHECK" name="IMPLICIT_TCONTEXTLOAD" value="false"/>
+    <routinesParameter id="_r1" name="Mathematical"/>
+    <routinesParameter id="_r2" name="StringHandling"/>
+  </parameters>
+  <node componentName="tMysqlConnection" componentVersion="0.102" offsetLabelX="0" offsetLabelY="0" posX="64" posY="64">
+    <elementParameter field="TEXT" name="UNIQUE_NAME" show="false" value="tDBConnection_1"/>
+    <elementParameter field="TEXT" name="HOST" value="context.db_host"/>
+    <elementParameter field="TEXT" name="PORT" value="&quot;3306&quot;"/>
+    <elementParameter field="TEXT" name="USER" value="&quot;demo&quot;"/>
+    <elementParameter field="PASSWORD" name="PASS" value="enc:system.encryption.key.v1:ZGVtby1hbHQ="/>
+    <metadata connector="FLOW" name="tDBConnection_1">
+    </metadata>
+  </node>
+  <node componentName="tMysqlInput" componentVersion="0.102" offsetLabelX="0" offsetLabelY="0" posX="192" posY="192">
+    <elementParameter field="TEXT" name="UNIQUE_NAME" show="false" value="tDBInput_1"/>
+    <elementParameter field="CHECK" name="USE_EXISTING_CONNECTION" value="true"/>
+    <elementParameter field="COMPONENT_LIST" name="CONNECTION" value="tDBConnection_1"/>
+    <elementParameter field="DBTABLE" name="TABLE" value="&quot;ORDERS&quot;"/>
+    <elementParameter field="MEMO_SQL" name="QUERY" value="&quot;SELECT&#13;&#10;  o.ORDER_ID&#13;&#10;, o.CUSTOMER_ID&#13;&#10;, o.AMOUNT&#13;&#10;, o.QUANTITY&#13;&#10;, o.ORDER_DATE&#13;&#10;, o.STATUS&#13;&#10;FROM DEMO.ORDERS o&#13;&#10;WHERE o.ORDER_DATE &gt;= CURRENT_DATE - 30&#13;&#10;ORDER BY o.ORDER_ID&quot;"/>
+    <metadata connector="FLOW" name="tDBInput_1">
+      <column comment="" key="true" length="10" name="ORDER_ID" nullable="false" pattern="" precision="0" sourceType="" type="id_Integer" usefulColumn="true">
+        <additionalField key="AVRO_TECHNICAL_KEY" value="ORDER_ID"/>
+      </column>
+      <column comment="" key="false" length="10" name="CUSTOMER_ID" nullable="false" pattern="" precision="0" sourceType="" type="id_Integer" usefulColumn="true">
+        <additionalField key="AVRO_TECHNICAL_KEY" value="CUSTOMER_ID"/>
+      </column>
+      <column comment="" key="false" length="12" name="AMOUNT" nullable="true" pattern="" precision="2" sourceType="" type="id_BigDecimal" usefulColumn="true">
+        <additionalField key="AVRO_TECHNICAL_KEY" value="AMOUNT"/>
+      </column>
+      <column comment="" key="false" length="6" name="QUANTITY" nullable="true" pattern="" precision="0" sourceType="" type="id_Integer" usefulColumn="true">
+        <additionalField key="AVRO_TECHNICAL_KEY" value="QUANTITY"/>
+      </column>
+      <column comment="" key="false" length="-1" name="ORDER_DATE" nullable="true" pattern="&quot;yyyy-MM-dd&quot;" precision="-1" sourceType="" type="id_Date" usefulColumn="true">
+        <additionalField key="AVRO_TECHNICAL_KEY" value="ORDER_DATE"/>
+      </column>
+      <column comment="" key="false" length="20" name="STATUS" nullable="true" pattern="" precision="-1" sourceType="" type="id_String" usefulColumn="true">
+        <additionalField key="AVRO_TECHNICAL_KEY" value="STATUS"/>
+      </column>
+    </metadata>
+  </node>
+  <node componentName="tMap" componentVersion="2.1" offsetLabelX="0" offsetLabelY="0" posX="384" posY="192">
+    <elementParameter field="TEXT" name="UNIQUE_NAME" show="false" value="tMap_1"/>
+    <elementParameter field="EXTERNAL" name="MAP" value=""/>
+    <elementParameter field="CLOSED_LIST" name="LINK_STYLE" value="AUTO"/>
+    <nodeData xsi:type="TalendMapper:MapperData">
+      <uiProperties/>
+      <varTables minimized="false" name="Var" sizeState="INTERMEDIATE">
+        <mapperTableEntries expression="row1.AMOUNT.doubleValue()" name="netto" nullable="true" type="id_Double"/>
+        <mapperTableEntries expression="row1.AMOUNT.multiply(new BigDecimal(&quot;0.19&quot;))" name="steuer" nullable="true" type="id_BigDecimal"/>
+        <mapperTableEntries expression="row1.AMOUNT.add(Var.steuer)" name="brutto" nullable="true" type="id_BigDecimal"/>
+        <mapperTableEntries expression="row1.QUANTITY != null &amp;&amp; row1.QUANTITY &gt; 0" name="menge_ok" type="id_Boolean"/>
+      </varTables>
+      <outputTables activateExpressionFilter="true" expressionFilter="Var.menge_ok" name="out_ok" sizeState="INTERMEDIATE">
+        <mapperTableEntries expression="row1.ORDER_ID" name="ORDER_ID" type="id_Integer"/>
+        <mapperTableEntries expression="row1.CUSTOMER_ID" name="CUSTOMER_ID" type="id_Integer"/>
+        <mapperTableEntries expression="row1.AMOUNT" name="AMOUNT" nullable="true" type="id_BigDecimal"/>
+        <mapperTableEntries expression="Var.brutto" name="BRUTTO" nullable="true" type="id_BigDecimal"/>
+      </outputTables>
+      <outputTables name="out_reject" reject="true" sizeState="INTERMEDIATE">
+        <mapperTableEntries expression="row1.ORDER_ID" name="ORDER_ID" type="id_Integer"/>
+        <mapperTableEntries expression="&quot;Menge ungültig&quot;" name="REASON" nullable="true" type="id_String"/>
+      </outputTables>
+      <inputTables lookupMode="LOAD_ONCE" matchingMode="UNIQUE_MATCH" name="row1" sizeState="INTERMEDIATE">
+        <mapperTableEntries name="ORDER_ID" type="id_Integer"/>
+        <mapperTableEntries name="CUSTOMER_ID" type="id_Integer"/>
+        <mapperTableEntries name="AMOUNT" nullable="true" type="id_BigDecimal"/>
+        <mapperTableEntries name="QUANTITY" nullable="true" type="id_Integer"/>
+        <mapperTableEntries name="ORDER_DATE" nullable="true" type="id_Date"/>
+        <mapperTableEntries name="STATUS" nullable="true" type="id_String"/>
+      </inputTables>
+    </nodeData>
+    <metadata connector="FLOW" label="out_ok" name="out_ok">
+      <column comment="" key="true" length="10" name="ORDER_ID" nullable="false" pattern="" precision="0" sourceType="" type="id_Integer" usefulColumn="true">
+        <additionalField key="AVRO_TECHNICAL_KEY" value="ORDER_ID"/>
+      </column>
+      <column comment="" key="false" length="10" name="CUSTOMER_ID" nullable="false" pattern="" precision="0" sourceType="" type="id_Integer" usefulColumn="true">
+        <additionalField key="AVRO_TECHNICAL_KEY" value="CUSTOMER_ID"/>
+      </column>
+      <column comment="" key="false" length="12" name="AMOUNT" nullable="true" pattern="" precision="2" sourceType="" type="id_BigDecimal" usefulColumn="true">
+        <additionalField key="AVRO_TECHNICAL_KEY" value="AMOUNT"/>
+      </column>
+      <column comment="" key="false" length="12" name="BRUTTO" nullable="true" pattern="" precision="2" sourceType="" type="id_BigDecimal" usefulColumn="true">
+        <additionalField key="AVRO_TECHNICAL_KEY" value="BRUTTO"/>
+      </column>
+    </metadata>
+    <metadata connector="FLOW" label="out_reject" name="out_reject">
+      <column comment="" key="false" length="10" name="ORDER_ID" nullable="false" pattern="" precision="0" sourceType="" type="id_Integer" usefulColumn="true">
+        <additionalField key="AVRO_TECHNICAL_KEY" value="ORDER_ID"/>
+      </column>
+      <column comment="" key="false" length="100" name="REASON" nullable="true" pattern="" precision="-1" sourceType="" type="id_String" usefulColumn="true">
+        <additionalField key="AVRO_TECHNICAL_KEY" value="REASON"/>
+      </column>
+    </metadata>
+  </node>
+  <node componentName="tMysqlOutput" componentVersion="0.102" offsetLabelX="0" offsetLabelY="0" posX="576" posY="160">
+    <elementParameter field="TEXT" name="UNIQUE_NAME" show="false" value="tDBOutput_1"/>
+    <elementParameter field="COMPONENT_LIST" name="CONNECTION" value="tDBConnection_1"/>
+    <elementParameter field="DBTABLE" name="TABLE" value="&quot;ORDERS_CLEAN&quot;"/>
+    <elementParameter field="CLOSED_LIST" name="DATA_ACTION" value="INSERT_OR_UPDATE"/>
+    <elementParameter field="TABLE" name="FIELD_OPTIONS" show="false">
+      <elementValue elementRef="SCHEMA_COLUMN" value="ORDER_ID"/>
+      <elementValue elementRef="UPDATE_KEY" value="true"/>
+      <elementValue elementRef="DELETE_KEY" value="false"/>
+      <elementValue elementRef="UPDATABLE" value="false"/>
+      <elementValue elementRef="SCHEMA_COLUMN" value="CUSTOMER_ID"/>
+      <elementValue elementRef="UPDATE_KEY" value="false"/>
+      <elementValue elementRef="DELETE_KEY" value="false"/>
+      <elementValue elementRef="UPDATABLE" value="true"/>
+      <elementValue elementRef="SCHEMA_COLUMN" value="AMOUNT"/>
+      <elementValue elementRef="UPDATE_KEY" value="false"/>
+      <elementValue elementRef="DELETE_KEY" value="false"/>
+      <elementValue elementRef="UPDATABLE" value="true"/>
+      <elementValue elementRef="SCHEMA_COLUMN" value="BRUTTO"/>
+      <elementValue elementRef="UPDATE_KEY" value="false"/>
+      <elementValue elementRef="DELETE_KEY" value="false"/>
+      <elementValue elementRef="UPDATABLE" value="true"/>
+    </elementParameter>
+    <metadata connector="FLOW" name="tDBOutput_1">
+      <column comment="" key="true" length="10" name="ORDER_ID" nullable="false" pattern="" precision="0" sourceType="" type="id_Integer" usefulColumn="true">
+        <additionalField key="AVRO_TECHNICAL_KEY" value="ORDER_ID"/>
+      </column>
+      <column comment="" key="false" length="10" name="CUSTOMER_ID" nullable="false" pattern="" precision="0" sourceType="" type="id_Integer" usefulColumn="true">
+        <additionalField key="AVRO_TECHNICAL_KEY" value="CUSTOMER_ID"/>
+      </column>
+      <column comment="" key="false" length="12" name="AMOUNT" nullable="true" pattern="" precision="2" sourceType="" type="id_BigDecimal" usefulColumn="true">
+        <additionalField key="AVRO_TECHNICAL_KEY" value="AMOUNT"/>
+      </column>
+      <column comment="" key="false" length="12" name="BRUTTO" nullable="true" pattern="" precision="2" sourceType="" type="id_BigDecimal" usefulColumn="true">
+        <additionalField key="AVRO_TECHNICAL_KEY" value="BRUTTO"/>
+      </column>
+    </metadata>
+    <metadata connector="REJECT" name="REJECT">
+      <column comment="" key="false" length="255" name="errorCode" nullable="true" pattern="" precision="-1" sourceType="" type="id_String" usefulColumn="true">
+        <additionalField key="AVRO_TECHNICAL_KEY" value="errorCode"/>
+      </column>
+      <column comment="" key="false" length="255" name="errorMessage" nullable="true" pattern="" precision="-1" sourceType="" type="id_String" usefulColumn="true">
+        <additionalField key="AVRO_TECHNICAL_KEY" value="errorMessage"/>
+      </column>
+    </metadata>
+  </node>
+  <node componentName="tLogRow" componentVersion="0.102" offsetLabelX="0" offsetLabelY="0" posX="576" posY="256">
+    <elementParameter field="TEXT" name="UNIQUE_NAME" show="false" value="tLogRow_1"/>
+    <elementParameter field="CHECK" name="BASIC_MODE" value="true"/>
+    <elementParameter field="TEXT" name="FIELDSEPARATOR" value="&quot;|&quot;"/>
+    <metadata connector="FLOW" name="tLogRow_1">
+    </metadata>
+  </node>
+  <node componentName="tJava" componentVersion="0.101" offsetLabelX="0" offsetLabelY="0" posX="192" posY="352">
+    <elementParameter field="TEXT" name="UNIQUE_NAME" show="false" value="tJava_1"/>
+    <elementParameter field="MEMO_JAVA" name="CODE" value="// Abschluss&#10;System.out.println(&quot;Bestellungen verarbeitet: &quot; + globalMap.get(&quot;tDBInput_1_NB_LINE&quot;));"/>
+    <elementParameter field="MEMO_IMPORT" name="IMPORT" value="//import java.util.List;"/>
+    <metadata connector="FLOW" name="tJava_1">
+    </metadata>
+  </node>
+  <connection connectorName="SUBJOB_OK" label="OnSubjobOk" lineStyle="1" metaname="tDBConnection_1" offsetLabelX="0" offsetLabelY="0" source="tDBConnection_1" target="tDBInput_1">
+      <elementParameter field="TEXT" name="UNIQUE_NAME" show="false" value="OnSubjobOk1"/>
+  </connection>
+  <connection connectorName="FLOW" label="row1" lineStyle="0" metaname="tDBInput_1" offsetLabelX="0" offsetLabelY="0" source="tDBInput_1" target="tMap_1">
+      <elementParameter field="TEXT" name="UNIQUE_NAME" show="false" value="row1"/>
+  </connection>
+  <connection connectorName="FLOW" label="out_ok" lineStyle="0" metaname="out_ok" offsetLabelX="0" offsetLabelY="0" source="tMap_1" target="tDBOutput_1">
+      <elementParameter field="TEXT" name="UNIQUE_NAME" show="false" value="out_ok"/>
+  </connection>
+  <connection connectorName="FLOW" label="out_reject" lineStyle="0" metaname="out_reject" offsetLabelX="0" offsetLabelY="0" source="tMap_1" target="tLogRow_1">
+      <elementParameter field="TEXT" name="UNIQUE_NAME" show="false" value="out_reject"/>
+  </connection>
+  <connection connectorName="SUBJOB_OK" label="OnSubjobOk" lineStyle="1" metaname="tDBInput_1" offsetLabelX="0" offsetLabelY="0" source="tDBInput_1" target="tJava_1">
+      <elementParameter field="TEXT" name="UNIQUE_NAME" show="false" value="OnSubjobOk2"/>
+  </connection>
+  <subjob>
+    <elementParameter field="TEXT" name="UNIQUE_NAME" show="false" value="tDBConnection_1"/>
+    <elementParameter field="COLOR" name="SUBJOB_TITLE_COLOR" show="false" value="92;131;150"/>
+    <elementParameter field="COLOR" name="SUBJOB_COLOR" value="207;226;236"/>
+  </subjob>
+  <subjob>
+    <elementParameter field="TEXT" name="UNIQUE_NAME" show="false" value="tDBInput_1"/>
+    <elementParameter field="COLOR" name="SUBJOB_TITLE_COLOR" show="false" value="92;131;150"/>
+    <elementParameter field="COLOR" name="SUBJOB_COLOR" value="207;226;236"/>
+  </subjob>
+  <subjob>
+    <elementParameter field="TEXT" name="UNIQUE_NAME" show="false" value="tJava_1"/>
+    <elementParameter field="COLOR" name="SUBJOB_TITLE_COLOR" show="false" value="92;131;150"/>
+    <elementParameter field="COLOR" name="SUBJOB_COLOR" value="207;226;236"/>
+  </subjob>
+  <Signature xmlns="http://www.w3.org/2000/09/xmldsig#" Id="sig-demo"><SignedInfo><CanonicalizationMethod Algorithm="http://www.w3.org/TR/2001/REC-xml-c14n-20010315"/><SignatureMethod Algorithm="http://www.w3.org/2001/04/xmldsig-more#rsa-sha256"/><Reference URI=""><Transforms><Transform Algorithm="http://www.w3.org/2000/09/xmldsig#enveloped-signature"/></Transforms><DigestMethod Algorithm="http://www.w3.org/2001/04/xmlenc#sha256"/><DigestValue>YWx0</DigestValue></Reference></SignedInfo><SignatureValue>YWx0YWx0</SignatureValue><KeyInfo><X509Data><X509SubjectName>CN=Demo</X509SubjectName><X509Certificate>RGVtbw==</X509Certificate></X509Data></KeyInfo><Object><SignatureProperties><SignatureProperty Id="ts-demo" Target="#sig-demo"><Timestamp>2026-02-01T10:00:00Z</Timestamp></SignatureProperty></SignatureProperties></Object></Signature>
+</talendfile:ProcessType>

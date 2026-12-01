@@ -1,0 +1,16 @@
+[package]
+name = "talend-diff"
+version = "0.1.0"
+edition = "2024"
+description = "Semantischer Vergleich von Talend-Jobs mit grafischer Oberfläche"
+license = "GPL-3.0-only"
+
+[dependencies]
+base64 = "0.23.1"
+image = { version = "0.25.10", default-features = false, features = ["png"] }
+roxmltree = "0.21.2"
+similar = "3.2.1"
+slint = { version = "1.19.1", features = ["unstable-winit-030"] }
+
+[build-dependencies]
+slint-build = "1.19.1"

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?><talendfile:ProcessType xmlns:talendfile="platform:/resource/org.talend.model/model/TalendFile.xsd" xmlns:TalendMapper="http://www.talend.org/mapper" xmlns:xmi="http://www.omg.org/XMI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" defaultContext="Default" jobType="Standard" xmi:version="2.0">
+  <context confirmationNeeded="false" hide="false" name="Default">
+    <contextParameter comment="" internalId="_ctx_rd" name="run_date" prompt="run_date?" promptNeeded="false" repositoryContextId="built-in" type="id_Date" value="2026-01-01"/>
+  </context>
+  <parameters>
+    <elementParameter field="CHECK" name="MULTI_THREAD_EXECATION" value="false"/>
+  </parameters>
+  <node componentName="tJava" componentVersion="0.101" offsetLabelX="0" offsetLabelY="0" posX="64" posY="64">
+    <elementParameter field="TEXT" name="UNIQUE_NAME" show="false" value="tJava_1"/>
+    <elementParameter field="MEMO_JAVA" name="CODE" value="System.out.println(&quot;Start&quot;);"/>
+    <metadata connector="FLOW" name="tJava_1">
+    </metadata>
+  </node>
+  <node componentName="tRunJob" componentVersion="0.102" offsetLabelX="0" offsetLabelY="0" posX="224" posY="64">
+    <elementParameter field="TEXT" name="UNIQUE_NAME" show="false" value="tRunJob_1"/>
+    <elementParameter field="PROCESS_TYPE" name="PROCESS" value="Demo_Bestellungen"/>
+    <metadata connector="FLOW" name="tRunJob_1">
+    </metadata>
+  </node>
+  <connection connectorName="SUBJOB_OK" label="OnSubjobOk" lineStyle="1" metaname="tJava_1" offsetLabelX="0" offsetLabelY="0" source="tJava_1" target="tRunJob_1">
+      <elementParameter field="TEXT" name="UNIQUE_NAME" show="false" value="OnSubjobOk1"/>
+  </connection>
+  <subjob>
+    <elementParameter field="TEXT" name="UNIQUE_NAME" show="false" value="tJava_1"/>
+    <elementParameter field="COLOR" name="SUBJOB_TITLE_COLOR" show="false" value="92;131;150"/>
+    <elementParameter field="COLOR" name="SUBJOB_COLOR" value="207;226;236"/>
+  </subjob>
+  <Signature xmlns="http://www.w3.org/2000/09/xmldsig#" Id="sig-demo"><SignedInfo><CanonicalizationMethod Algorithm="http://www.w3.org/TR/2001/REC-xml-c14n-20010315"/><SignatureMethod Algorithm="http://www.w3.org/2001/04/xmldsig-more#rsa-sha256"/><Reference URI=""><Transforms><Transform Algorithm="http://www.w3.org/2000/09/xmldsig#enveloped-signature"/></Transforms><DigestMethod Algorithm="http://www.w3.org/2001/04/xmlenc#sha256"/><DigestValue>a2V0dGU=</DigestValue></Reference></SignedInfo><SignatureValue>a2V0dGU=a2V0dGU=</SignatureValue><KeyInfo><X509Data><X509SubjectName>CN=Demo</X509SubjectName><X509Certificate>RGVtbw==</X509Certificate></X509Data></KeyInfo><Object><SignatureProperties><SignatureProperty Id="ts-demo" Target="#sig-demo"><Timestamp>2026-02-01T10:00:00Z</Timestamp></SignatureProperty></SignatureProperties></Object></Signature>
+</talendfile:ProcessType>
