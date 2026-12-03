@@ -17,11 +17,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: Linux
-            os: ubuntu-latest
-            binary: talend-diff
           - name: macOS
             os: macos-latest
+            binary: talend-diff
+          - name: Linux
+            os: ubuntu-latest
             binary: talend-diff
           - name: Windows
             os: windows-latest
